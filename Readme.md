@@ -1,4 +1,4 @@
-# Walmart Sales Data Analysis (SQL + Python)
+# Walmart Sales Data Analysis (PostgreSQL + Python)
 
 ## Project Overview
 This project focuses on analyzing Walmart sales data using Python for data cleaning and PostgreSQL for advanced SQL querying. The goal is to extract valuable business insights through structured queries after processing and uploading cleaned data into a relational database.
