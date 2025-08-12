@@ -1,0 +1,133 @@
+-- 📌 View all data
+SELECT * FROM walmart;
+
+-- Q1. Different payment methods, number of transactions, and total quantity sold
+SELECT
+    payment_method,
+    COUNT(*) AS num_transactions,
+    SUM(quantity) AS total_quantity_sold
+FROM walmart
+GROUP BY payment_method;
+
+-- Q2. Highest-rated category in each branch
+SELECT *
+FROM (
+    SELECT
+        branch,
+        category,
+        AVG(rating) AS avg_rating,
+        RANK() OVER (PARTITION BY branch ORDER BY AVG(rating) DESC) AS rank
+    FROM walmart
+    GROUP BY branch, category
+) AS ranked
+WHERE rank = 1;
+
+-- Q3. Busiest day for each branch based on number of transactions
+SELECT *
+FROM (
+    SELECT
+        branch,
+        TO_CHAR(TO_DATE(date, 'DD/MM/YY'), 'Day') AS day_name,
+        COUNT(*) AS num_transactions,
+        RANK() OVER (PARTITION BY branch ORDER BY COUNT(*) DESC) AS rank
+    FROM walmart
+    GROUP BY branch, TO_CHAR(TO_DATE(date, 'DD/MM/YY'), 'Day')
+) AS ranked
+WHERE rank = 1;
+
+-- Q4. Total quantity of items sold per payment method
+
+SELECT
+    payment_method,
+    SUM(quantity) AS total_quantity_sold
+FROM walmart
+GROUP BY payment_method;
+
+-- Q5. Avg, min, and max rating of products by city and category
+
+SELECT
+    city,
+    category,
+    MIN(rating) AS min_rating,
+    MAX(rating) AS max_rating,
+    AVG(rating) AS avg_rating
+FROM walmart
+GROUP BY city, category;
+
+-- Q6. Total profit by category
+-- Assuming total = unit_price * quantity, and profit = total × profit_margin
+
+SELECT
+    category,
+    SUM(total) AS total_revenue,
+    SUM(total * profit_margin) AS total_profit
+FROM walmart
+GROUP BY category
+ORDER BY total_profit DESC;
+
+-- Q7. Q7. Most common payment method per branch
+
+WITH payment_ranked AS (
+    SELECT
+        branch,
+        payment_method,
+        COUNT(*) AS transaction_count,
+        RANK() OVER (PARTITION BY branch ORDER BY COUNT(*) DESC) AS rank
+    FROM walmart
+    GROUP BY branch, payment_method
+)
+SELECT *
+FROM payment_ranked
+WHERE rank = 1;
+
+-- Q8. Categorize transactions into morning, afternoon, and evening shifts
+
+SELECT
+    *,
+    CASE 
+        WHEN EXTRACT(HOUR FROM time::time) < 12 THEN 'Morning'
+        WHEN EXTRACT(HOUR FROM time::time) BETWEEN 12 AND 17 THEN 'Afternoon'
+        ELSE 'Evening'
+    END AS shift
+FROM walmart;
+
+-- Q9. Top 5 branches with the highest revenue decrease from 2022 to 2023
+-- Revenue Decrease Ratio = (Last Year - Current Year) / Last Year * 100
+
+-- Extract year for reference (optional preview)
+SELECT *,
+    EXTRACT(YEAR FROM TO_DATE(date, 'DD/MM/YY')) AS year
+FROM walmart;
+
+-- Revenue in 2022
+WITH rev_2022 AS (
+    SELECT
+        branch,
+        SUM(total) AS revenue
+    FROM walmart
+    WHERE EXTRACT(YEAR FROM TO_DATE(date, 'DD/MM/YY')) = 2022
+    GROUP BY branch
+),
+
+-- Revenue in 2023
+rev_2023 AS (
+    SELECT
+        branch,
+        SUM(total) AS revenue
+    FROM walmart
+    WHERE EXTRACT(YEAR FROM TO_DATE(date, 'DD/MM/YY')) = 2023
+    GROUP BY branch
+)
+
+-- Join and calculate decrease ratio
+SELECT
+    r22.branch,
+    r22.revenue AS last_year_revenue,
+    r23.revenue AS current_year_revenue,
+    ROUND(((r22.revenue - r23.revenue)::NUMERIC / r22.revenue) * 100, 2) AS revenue_decrease_ratio
+FROM rev_2022 r22
+JOIN rev_2023 r23 ON r22.branch = r23.branch
+WHERE r22.revenue > r23.revenue
+ORDER BY revenue_decrease_ratio DESC
+LIMIT 5;
+
